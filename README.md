@@ -1,4 +1,4 @@
-# 📦 Browser-Based Inventory Management System
+　# 📦 Browser-Based Inventory Management System
 
 本アプリは、小規模な物流・店舗現場における「管理の煩雑さ」を解消することを目的とした在庫管理Webアプリです。
 ブラウザさえあればサーバー設定不要で、本格的なデータベース（SQLite）を通じた堅牢な在庫管理が可能です。
