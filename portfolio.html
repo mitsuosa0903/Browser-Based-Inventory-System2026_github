@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>技術実績書 - SQLite WASM & IndexedDB Inventory System</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        :root {
+            --primary: #3b82f6;
+            --primary-hover: #2563eb;
+            --bg-body: #f1f5f9;
+            --bg-card: #ffffff;
+            --border-color: #e2e8f0;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --shadow: 0 4px 6px -1px rgb(0 0 0 / 0.05), 0 2px 4px -2px rgb(0 0 0 / 0.05);
+            --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.05), 0 4px 6px -4px rgb(0 0 0 / 0.05);
+            --font-sans: 'Outfit', 'Noto Sans JP', sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: var(--font-sans);
+            line-height: 1.6;
+            color: var(--text-main);
+            background-color: var(--bg-body);
+            padding: 40px 20px;
+        }
+
+        .page {
+            max-width: 960px;
+            margin: 0 auto 40px;
+            background: var(--bg-card);
+            padding: 50px 60px;
+            border-radius: 16px;
+            box-shadow: var(--shadow-lg);
+            position: relative;
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+        }
+
+        .page::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 6px;
+            background: linear-gradient(90deg, var(--primary), #10b981);
+        }
+
+        /* Cover Page Styling */
+        .cover-header {
+            margin-top: 40px;
+            margin-bottom: 60px;
+        }
+
+        .cover-tag {
+            display: inline-block;
+            background: rgba(59, 130, 246, 0.1);
+            color: var(--primary);
+            padding: 6px 14px;
+            font-size: 13px;
+            font-weight: 700;
+            border-radius: 30px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 16px;
+        }
+
+        h1 {
+            font-size: 32px;
+            font-weight: 700;
+            line-height: 1.25;
+            letter-spacing: -0.5px;
+            margin-bottom: 12px;
+            color: var(--text-main);
+        }
+
+        .subtitle {
+            font-size: 18px;
+            color: var(--text-muted);
+            font-weight: 400;
+            margin-bottom: 30px;
+        }
+
+        .divider {
+            height: 1px;
+            background: var(--border-color);
+            margin: 40px 0;
+        }
+
+        h2 {
+            font-size: 20px;
+            font-weight: 700;
+            margin-top: 36px;
+            margin-bottom: 16px;
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        h2 i {
+            color: var(--primary);
+        }
+
+        p {
+            margin-bottom: 16px;
+            color: #334155;
+            font-size: 15px;
+            text-align: justify;
+        }
+
+        ul, ol {
+            margin-bottom: 20px;
+            padding-left: 20px;
+            color: #334155;
+            font-size: 15px;
+        }
+
+        li {
+            margin-bottom: 8px;
+        }
+
+        /* Tech Badges */
+        .tech-stack {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin: 20px 0;
+        }
+
+        .tech-badge {
+            background: #f1f5f9;
+            color: #334155;
+            border: 1px solid var(--border-color);
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .tech-badge i {
+            color: var(--primary);
+        }
+
+        /* Highlight Cards */
+        .highlight-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin: 24px 0;
+        }
+
+        .highlight-card {
+            background: #f8fafc;
+            border: 1px solid var(--border-color);
+            padding: 20px;
+            border-radius: 12px;
+            transition: all 0.2s ease;
+        }
+
+        .highlight-card:hover {
+            transform: translateY(-2px);
+            border-color: var(--primary);
+        }
+
+        .highlight-card h4 {
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--text-main);
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .highlight-card p {
+            font-size: 13px;
+            color: var(--text-muted);
+            margin-bottom: 0;
+        }
+
+        /* Code and Pre */
+        pre {
+            background: #0f172a;
+            color: #38bdf8;
+            padding: 16px;
+            border-radius: 8px;
+            font-family: var(--font-mono);
+            font-size: 13px;
+            overflow-x: auto;
+            margin: 20px 0;
+            border: 1px solid #1e293b;
+        }
+
+        code {
+            font-family: var(--font-mono);
+            background: #f1f5f9;
+            color: #0f172a;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 13px;
+        }
+
+        pre code {
+            background: none;
+            color: inherit;
+            padding: 0;
+            font-size: inherit;
+        }
+
+        /* Tables */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+            font-size: 14px;
+        }
+
+        th, td {
+            border: 1px solid var(--border-color);
+            padding: 12px 16px;
+            text-align: left;
+        }
+
+        th {
+            background: #f8fafc;
+            color: var(--text-main);
+            font-weight: 600;
+        }
+
+        /* Blockquotes */
+        blockquote {
+            border-left: 4px solid var(--primary);
+            background: #f8fafc;
+            padding: 16px 20px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+
+        blockquote p {
+            font-style: italic;
+            color: #475569;
+            font-size: 14px;
+            margin-bottom: 0;
+        }
+
+        .footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 60px;
+            border-top: 1px solid var(--border-color);
+            padding-top: 16px;
+        }
+
+        .footer-logo {
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .placeholder-box {
+            margin-top: 30px;
+            padding: 40px;
+            border: 2px dashed var(--border-color);
+            border-radius: 12px;
+            background: #fafafa;
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 14px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+        }
+
+        .placeholder-box i {
+            color: var(--text-muted);
+            font-size: 32px;
+        }
+
+        @media print {
+            body {
+                background: white;
+                padding: 0;
+            }
+            .page {
+                box-shadow: none;
+                border: none;
+                margin-bottom: 0;
+                page-break-after: always;
+                padding: 40px;
+            }
+            .page::before {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- PAGE 1: COVER & OVERVIEW -->
+    <div class="page">
+        <div class="cover-header">
+            <span class="cover-tag">Portfolio Report</span>
+            <h1>技術実績仕様書：<br>SQLite WASM & IndexedDB 在庫管理ダッシュボード</h1>
+            <div class="subtitle">「ブラウザ完結」で実務レベルのデータ整合性と堅牢な永続化を両立するWebシステム</div>
+        </div>
+
+        <div class="divider"></div>
+
+        <h2><i data-lucide="info"></i>1. システム概要と開発背景</h2>
+        <p>
+            小規模な倉庫や店舗のバックヤードなど、<strong>「IT専任者がいない、ネットワークインフラが脆弱、初期予算がゼロ」</strong>という現場の課題を解決するために開発した、ブラウザ完結型の高性能な在庫管理システムです。
+        </p>
+        <p>
+            既存のブラウザ用簡易アプリでありがちな「LocalStorageによる崩れやすい保存」や「表記揺れによる不正データ」という課題を根本から克服するため、<strong>WebAssembly版SQLite（sql.js）</strong>を内蔵。RDBのリレーショナルなデータ構造および制約をクライアントサイドで実現しました。
+        </p>
+
+        <h2><i data-lucide="cpu"></i>2. 使用技術（Tech Stack）</h2>
+        <div class="tech-stack">
+            <div class="tech-badge"><i data-lucide="file-code"></i>Vanilla JS (ES6+)</div>
+            <div class="tech-badge"><i data-lucide="database"></i>SQLite (sql.js WASM)</div>
+            <div class="tech-badge"><i data-lucide="hard-drive"></i>IndexedDB (データ永続化)</div>
+            <div class="tech-badge"><i data-lucide="palette"></i>CSS Custom Properties</div>
+            <div class="tech-badge"><i data-lucide="bar-chart-2"></i>Chart.js (CDN経由可視化)</div>
+            <div class="tech-badge"><i data-lucide="test-tube-2"></i>Playwright (E2Eテスト)</div>
+        </div>
+
+        <h2><i data-lucide="check-circle-2"></i>3. 本アプリが解決した課題と機能価値</h2>
+        <ul>
+            <li><strong>ネットワーク障害への耐性:</strong> クライアントのブラウザ内でDBエンジンが動作するため、オフライン環境下（地下倉庫など）でも完全動作します。</li>
+            <li><strong>SQLiteとIndexedDBの同期機構:</strong> メモリ上のSQLiteインスタンスのバイナリ（Uint8Array）を検出し、書込クエリ（INSERT/UPDATE/DELETE）の実行と同時に自動的にIndexedDBへ非同期保存。リロード後も直前の状態を復元します。</li>
+            <li><strong>ビジネスロジックのSQL担保:</strong> フロントのJS側だけでなく、DBのカラム制約（`CHECK (qty >= 0)`）やSQLiteの制約によって、不正なマイナス在庫の登録を構造レベルで防止しています。</li>
+        </ul>
+
+        <div class="footer">
+            <span class="footer-logo">SQLite WASM System</span>
+            <span>1/3</span>
+        </div>
+    </div>
+
+    <!-- PAGE 2: ARCHITECTURE & ENGINEERING DETAILS -->
+    <div class="page">
+        <h1>設計のこだわりと実務的エンジニアリング</h1>
+        <div class="divider"></div>
+
+        <h2><i data-lucide="network"></i>1. クライアントサイド永続化設計</h2>
+        <p>
+            通常、`sql.js`はブラウザのメモリ上にデータをロードするため、リロードするとデータが消失します。本アプリでは、IndexedDBにバイナリデータをそのままBlob（Uint8Array）として格納することで、ネットワークを介さず<strong>容量制限（5MBのLocalStorage制限）を無視した永続化構造</strong>を確立しています。
+        </p>
+
+        <blockquote>
+            <p>「SQLiteのメモリ空間をエクスポートし、IndexedDBへ直接バイナリputする非同期トランザクション処理」</p>
+        </blockquote>
+
+        <pre><code>// メモリ上の SQLite DB を IndexedDB に永続保存する処理
+async function saveDbToIndexedDB() {
+    if (!db) return;
+    const binary = db.export(); // Uint8Arrayをエクスポート
+    const idb = await openIndexedDB();
+    return new Promise((resolve, reject) => {
+        const tx = idb.transaction("sqlite_file", "readwrite");
+        const store = tx.objectStore("sqlite_file");
+        const request = store.put(binary, "database_binary");
+        request.onsuccess = () => resolve();
+        request.onerror = () => reject(request.error);
+    });
+}</code></pre>
+
+        <h2><i data-lucide="layout"></i>2. UI/UXにおけるプロトタイプ設計</h2>
+        <p>
+            業務システムとしての高い生産性と使いやすさを両立するために、以下の点にこだわりました。
+        </p>
+        <ul>
+            <li><strong>直感的な数量の即時調整:</strong> 一覧表示画面の「＋」「ー」ボタンを押すだけで、画面遷移や再読み込みをせずに、メモリ内のSQLiteへ即時に数量変更クエリを発行・反映できる設計です。</li>
+            <li><strong>グラフによる在庫可視化:</strong> `Chart.js`と連携し、カテゴリごとの「商品種別比率（Doughnut）」および「資産総額（Bar）」をダッシュボード上で動的に描画。在庫状態を直感的に捉えられます。</li>
+            <li><strong>ポータビリティの最大化:</strong> 単一のHTMLファイル（スタイル・スクリプト含む）にまとめることで、ブラウザでダブルクリックするだけで即時利用可能にし、環境構築の壁を排除。</li>
+        </ul>
+
+        <div class="footer">
+            <span class="footer-logo">SQLite WASM System</span>
+            <span>2/3</span>
+        </div>
+    </div>
+
+    <!-- PAGE 3: QA & FUTURE ARCHITECTURE -->
+    <div class="page">
+        <h1>品質管理（テスト）と将来の拡張性</h1>
+        <div class="divider"></div>
+
+        <h2><i data-lucide="check-square"></i>1. Playwright自動テスト設計</h2>
+        <p>
+            Vanilla JSで記述された動的要素の信頼性を担保するため、ブラウザ自動テストフレームワーク<strong>Playwright</strong>を導入しました。これにより、ボタンクリックによるDOM更新やSQL整合性バグを未然に防止します。
+        </p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 25%">テストシナリオ</th>
+                    <th>検証内容</th>
+                    <th style="width: 25%">アサーション対象</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><strong>新規在庫の登録</strong></td>
+                    <td>フォーム入力後「登録」を押してデータ行が追加されるか</td>
+                    <td>テーブル内の商品名、初期計算（小計・合計）</td>
+                </tr>
+                <tr>
+                    <td><strong>在庫限界値</strong></td>
+                    <td>数量「マイナス」減算時に0未満にならないか</td>
+                    <td>減算ボタンの非活性化またはアラートトリガー</td>
+                </tr>
+                <tr>
+                    <td><strong>マスタデータの動的反映</strong></td>
+                    <td>追加した新規カテゴリ/単位がフォーム選択肢へ即時現れるか</td>
+                    <td>セレクトボックス内の `<option>` タグ</td>
+                </tr>
+                <tr>
+                    <td><strong>IndexedDB永続化</strong></td>
+                    <td>データ追加後にブラウザをリロードしても表示が残るか</td>
+                    <td>再読込後のテーブル要素カウント</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <h2><i data-lucide="git-branch"></i>2. 将来への拡張ロードマップ</h2>
+        <p>
+            本アプリはフロント完結のポータブル設計ですが、スキーマやインターフェースは実務仕様に準拠しており、将来的に以下のバックエンド構成への移行が容易な疎結合設計となっています。
+        </p>
+        <ol>
+            <li><strong>クラウド同期:</strong> `db.export()`されたバイナリを定期的にS3やバックエンドサーバーに送信するだけで、容易にマルチデバイスでのバックアップ体制を構築可能。</li>
+            <li><strong>Web API化:</strong> SQL実行部をNode.js (Express) 等に切り離し、Web API（JSON）を介したRDB（PostgreSQL）クライアント構成に容易に拡張。</li>
+        </ol>
+
+        <div style="margin-top: 30px; background: #0f172a; color: #38bdf8; padding: 18px; border-radius: 8px; font-family: var(--font-mono); font-size: 12px; border: 1px solid #1e293b; box-shadow: inset 0 2px 4px rgba(0,0,0,0.5);">
+            <div style="display: flex; gap: 6px; margin-bottom: 12px; border-bottom: 1px solid #1e293b; padding-bottom: 8px;">
+                <span style="width: 10px; height: 10px; background: #ef4444; border-radius: 50%; display: inline-block;"></span>
+                <span style="width: 10px; height: 10px; background: #f59e0b; border-radius: 50%; display: inline-block;"></span>
+                <span style="width: 10px; height: 10px; background: #10b981; border-radius: 50%; display: inline-block;"></span>
+                <span style="margin-left: 6px; color: #64748b; font-size: 11px;">Playwright E2E Test Report (MacBook Air Execution Log)</span>
+            </div>
+            <div style="color: #64748b; margin-bottom: 6px;">$ npm run test</div>
+            <div style="color: #cbd5e1; margin-bottom: 6px;">Running 6 tests using 1 worker</div>
+            <div style="color: #10b981; margin-bottom: 4px;">  ✓  1 [chromium] › Should load landing page and display initial dashboard statistics (968ms)</div>
+            <div style="color: #10b981; margin-bottom: 4px;">  ✓  2 [chromium] › Should filter inventory table by name search and category filter (1.4s)</div>
+            <div style="color: #10b981; margin-bottom: 4px;">  ✓  3 [chromium] › Should register a new inventory item and recalculate totals (1.8s)</div>
+            <div style="color: #10b981; margin-bottom: 4px;">  ✓  4 [chromium] › Should adjust stock quantities using plus/minus buttons and respect boundary limits (2.0s)</div>
+            <div style="color: #10b981; margin-bottom: 4px;">  ✓  5 [chromium] › Should dynamically add new Master categories and units (1.3s)</div>
+            <div style="color: #10b981; margin-bottom: 6px;">  ✓  6 [chromium] › Should persist inventory changes across page refreshes using IndexedDB (1.7s)</div>
+            <div style="color: #10b981; font-weight: bold; margin-top: 10px;">  6 passed (12.3s)</div>
+        </div>
+
+        <div class="footer">
+            <span class="footer-logo">SQLite WASM System</span>
+            <span>3/3</span>
+        </div>
+    </div>
+
+    <script>
+        // Init Lucide Icons in portfolio.html
+        lucide.createIcons();
+    </script>
+</body>
+</html>

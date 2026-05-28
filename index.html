@@ -1,0 +1,2206 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="SQLite WASM & IndexedDB を採用したブラウザ完結型在庫管理システム。サーバー不要でデータ整合性と永続化を実現。">
+    <title>Browser-Based Inventory Management System (SQLite / WASM Dashboard)</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <!-- sql.js (WebAssembly SQLite) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/sql-wasm.js"></script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        :root {
+            /* Light Mode Palette */
+            --bg-body: #f8fafc;
+            --bg-card: #ffffff;
+            --bg-input: #f1f5f9;
+            --border-color: #e2e8f0;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            
+            /* Shared Colors */
+            --primary: #3b82f6;
+            --primary-hover: #2563eb;
+            --primary-light: rgba(59, 130, 246, 0.1);
+            --success: #10b981;
+            --success-light: rgba(16, 185, 129, 0.1);
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --danger-hover: #dc2626;
+            --danger-light: rgba(239, 68, 68, 0.1);
+            
+            --font-sans: 'Outfit', 'Noto Sans JP', sans-serif;
+            --font-mono: 'JetBrains Mono', 'Consolas', monospace;
+            --shadow: 0 4px 6px -1px rgb(0 0 0 / 0.05), 0 2px 4px -2px rgb(0 0 0 / 0.05);
+            --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.05), 0 4px 6px -4px rgb(0 0 0 / 0.05);
+            --radius: 12px;
+            --radius-sm: 8px;
+            --transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .dark-mode {
+            /* Dark Mode Palette */
+            --bg-body: #090d16;
+            --bg-card: #131b2e;
+            --bg-input: #1e293b;
+            --border-color: #1e293b;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --primary-light: rgba(59, 130, 246, 0.2);
+            --success-light: rgba(16, 185, 129, 0.2);
+            --danger-light: rgba(239, 68, 68, 0.2);
+            --shadow: 0 4px 6px -1px rgb(0 0 0 / 0.3), 0 2px 4px -2px rgb(0 0 0 / 0.3);
+            --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.3), 0 4px 6px -4px rgb(0 0 0 / 0.3);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            font-family: var(--font-sans);
+            line-height: 1.5;
+            padding: 24px;
+            transition: var(--transition);
+        }
+
+        /* Container Layout */
+        .app-container {
+            max-width: 1300px;
+            margin: 0 auto;
+        }
+
+        /* Top Header Area */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+            background: var(--bg-card);
+            padding: 16px 24px;
+            border-radius: var(--radius);
+            border: 1px solid var(--border-color);
+            box-shadow: var(--shadow);
+        }
+
+        .logo-area {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo-icon {
+            background: var(--primary);
+            color: white;
+            padding: 8px;
+            border-radius: var(--radius-sm);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .logo-title h1 {
+            font-size: 20px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+        }
+
+        .logo-title p {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .header-controls {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .db-badge {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            padding: 6px 12px;
+            border-radius: 20px;
+            background: var(--success-light);
+            color: var(--success);
+            border: 1px solid rgba(16, 185, 129, 0.2);
+        }
+
+        .theme-btn {
+            background: var(--bg-input);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            padding: 8px;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: var(--transition);
+        }
+
+        .theme-btn:hover {
+            opacity: 0.8;
+            transform: scale(1.05);
+        }
+
+        /* Quick Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .stat-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            padding: 20px;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            transition: var(--transition);
+        }
+
+        .stat-card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .stat-info h3 {
+            font-size: 12px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 6px;
+        }
+
+        .stat-info .value {
+            font-size: 24px;
+            font-weight: 700;
+        }
+
+        .stat-info .desc {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+
+        .stat-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: var(--radius-sm);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .stat-icon.blue { background: var(--primary-light); color: var(--primary); }
+        .stat-icon.emerald { background: var(--success-light); color: var(--success); }
+        .stat-icon.amber { background: rgba(245, 158, 11, 0.1); color: var(--warning); }
+        .stat-icon.rose { background: var(--danger-light); color: var(--danger); }
+
+        /* Navigation Tab Bar */
+        .tab-bar {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 20px;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 8px;
+            overflow-x: auto;
+        }
+
+        .tab-btn {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            padding: 10px 18px;
+            font-size: 14px;
+            font-weight: 600;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            transition: var(--transition);
+            white-space: nowrap;
+        }
+
+        .tab-btn:hover {
+            color: var(--text-main);
+            background: var(--bg-input);
+        }
+
+        .tab-btn.active {
+            color: var(--primary);
+            background: var(--primary-light);
+        }
+
+        /* Tab Content panels */
+        .tab-panel {
+            display: none;
+        }
+
+        .tab-panel.active {
+            display: block;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Cards and Blocks */
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 24px;
+            box-shadow: var(--shadow);
+            margin-bottom: 24px;
+        }
+
+        .card-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 18px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 10px;
+        }
+
+        /* Grid Layouts for Panels */
+        .grid-2col {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 20px;
+            margin-bottom: 24px;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 280px;
+            width: 100%;
+        }
+
+        /* Inputs & Form Styling */
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 16px;
+            align-items: end;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .form-group label {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+
+        .form-control {
+            height: 42px;
+            padding: 0 12px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border-color);
+            background: var(--bg-body);
+            color: var(--text-main);
+            font-family: var(--font-sans);
+            font-size: 14px;
+            outline: none;
+            transition: var(--transition);
+            width: 100%;
+        }
+
+        .form-control:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px var(--primary-light);
+        }
+
+        .input-inline-btn {
+            display: flex;
+            gap: 6px;
+        }
+
+        .input-inline-btn .form-control {
+            flex: 1;
+        }
+
+        .input-inline-btn button {
+            padding: 0 10px;
+            background: var(--bg-input);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .input-inline-btn button:hover {
+            background: var(--border-color);
+        }
+
+        /* Buttons styling */
+        .btn {
+            height: 42px;
+            padding: 0 16px;
+            border-radius: var(--radius-sm);
+            border: none;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: var(--transition);
+            text-decoration: none;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: var(--primary-hover);
+        }
+
+        .btn-secondary {
+            background: var(--bg-input);
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+        }
+
+        .btn-secondary:hover {
+            background: var(--border-color);
+        }
+
+        .btn-danger {
+            background: var(--danger);
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: var(--danger-hover);
+        }
+
+        .btn-icon {
+            width: 42px;
+            height: 42px;
+            padding: 0;
+        }
+
+        /* Tables */
+        .table-responsive {
+            width: 100%;
+            overflow-x: auto;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border-color);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+            text-align: left;
+        }
+
+        th {
+            background: var(--bg-input);
+            color: var(--text-muted);
+            font-weight: 600;
+            padding: 12px 16px;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-bottom: 1px solid var(--border-color);
+            user-select: none;
+        }
+
+        th.sortable {
+            cursor: pointer;
+        }
+
+        th.sortable:hover {
+            color: var(--text-main);
+            background: var(--border-color);
+        }
+
+        td {
+            padding: 14px 16px;
+            border-bottom: 1px solid var(--border-color);
+            color: var(--text-main);
+        }
+
+        tr:last-child td {
+            border-bottom: none;
+        }
+
+        tr.warning-row {
+            background: rgba(239, 68, 68, 0.05);
+        }
+
+        tr.warning-row:hover {
+            background: rgba(239, 68, 68, 0.08);
+        }
+
+        tr:hover {
+            background: rgba(241, 245, 249, 0.4);
+        }
+
+        .dark-mode tr:hover {
+            background: rgba(30, 41, 59, 0.4);
+        }
+
+        .category-badge {
+            background: var(--bg-input);
+            color: var(--text-muted);
+            font-size: 11px;
+            font-weight: 600;
+            padding: 4px 8px;
+            border-radius: 4px;
+            display: inline-block;
+        }
+
+        /* Quantity controls */
+        .qty-controls {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .qty-btn {
+            width: 28px;
+            height: 28px;
+            border-radius: 4px;
+            border: 1px solid var(--border-color);
+            background: var(--bg-card);
+            color: var(--text-main);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: var(--transition);
+        }
+
+        .qty-btn:hover {
+            background: var(--bg-input);
+        }
+
+        .qty-btn.minus:hover { color: var(--danger); border-color: var(--danger); }
+        .qty-btn.plus:hover { color: var(--success); border-color: var(--success); }
+
+        .qty-val {
+            min-width: 40px;
+            text-align: center;
+            font-weight: 500;
+        }
+
+        .price-col {
+            font-family: var(--font-mono);
+            font-size: 13px;
+        }
+
+        /* Search / Filter Toolbar */
+        .filter-toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+        }
+
+        .search-filter-box {
+            display: flex;
+            gap: 12px;
+            flex: 1;
+            min-width: 300px;
+        }
+
+        /* Pagination & Info */
+        .table-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 16px;
+            border-top: 1px solid var(--border-color);
+            background: var(--bg-card);
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .page-info {
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        .pagination {
+            display: flex;
+            gap: 6px;
+        }
+
+        .page-btn {
+            padding: 6px 12px;
+            border-radius: 4px;
+            border: 1px solid var(--border-color);
+            background: var(--bg-card);
+            color: var(--text-main);
+            font-size: 13px;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .page-btn:hover:not(:disabled) {
+            background: var(--bg-input);
+        }
+
+        .page-btn.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+
+        .page-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* SQL Console Tab */
+        .sql-layout {
+            display: grid;
+            grid-template-columns: 1.2fr 1fr;
+            gap: 20px;
+        }
+
+        .sql-editor-container {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .sql-textarea {
+            width: 100%;
+            height: 180px;
+            font-family: var(--font-mono);
+            font-size: 14px;
+            background: #0f172a;
+            color: #38bdf8;
+            padding: 16px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border-color);
+            outline: none;
+            resize: vertical;
+        }
+
+        .sql-schema-list {
+            background: var(--bg-body);
+            border-radius: var(--radius-sm);
+            padding: 16px;
+            border: 1px solid var(--border-color);
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .schema-table-item {
+            margin-bottom: 16px;
+        }
+
+        .schema-table-name {
+            font-family: var(--font-mono);
+            font-size: 14px;
+            font-weight: bold;
+            color: var(--primary);
+            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .schema-cols {
+            padding-left: 16px;
+            font-family: var(--font-mono);
+            font-size: 12px;
+            color: var(--text-muted);
+            list-style: none;
+        }
+
+        .schema-cols li {
+            margin-bottom: 4px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .sql-history {
+            max-height: 200px;
+            overflow-y: auto;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border-color);
+            margin-top: 12px;
+            font-family: var(--font-mono);
+            font-size: 12px;
+        }
+
+        .sql-history-item {
+            padding: 8px 12px;
+            border-bottom: 1px solid var(--border-color);
+            cursor: pointer;
+            transition: var(--transition);
+            background: var(--bg-card);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .sql-history-item:hover {
+            background: var(--bg-input);
+        }
+
+        .quick-sql-btn {
+            background: var(--bg-input);
+            border: 1px solid var(--border-color);
+            color: var(--text-muted);
+            font-family: var(--font-mono);
+            font-size: 11px;
+            padding: 6px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .quick-sql-btn:hover {
+            color: var(--text-main);
+            background: var(--border-color);
+        }
+
+        /* SQL Monitor and Output */
+        .sql-monitor-box {
+            margin-top: 20px;
+            background: #0f172a;
+            color: #34d399;
+            padding: 16px;
+            border-radius: var(--radius-sm);
+            font-family: var(--font-mono);
+            font-size: 13px;
+            border: 1px solid #1e293b;
+        }
+
+        .sql-monitor-title {
+            color: #94a3b8;
+            font-size: 10px;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 6px;
+        }
+
+        .sql-result-table-container {
+            margin-top: 16px;
+            max-height: 350px;
+            overflow: auto;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border-color);
+        }
+
+        /* Modals */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(4px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            width: 90%;
+            max-width: 450px;
+            box-shadow: var(--shadow-lg);
+            animation: modalScale 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            overflow: hidden;
+        }
+
+        @keyframes modalScale {
+            from { transform: scale(0.95); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .modal-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-header h3 {
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+        }
+
+        .modal-body {
+            padding: 20px;
+        }
+
+        .modal-footer {
+            padding: 12px 20px;
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            background: var(--bg-body);
+        }
+
+        /* Master Item Cards */
+        .master-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .master-item-list {
+            margin-top: 12px;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-sm);
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .master-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 14px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .master-row:last-child {
+            border-bottom: none;
+        }
+
+        .master-row span {
+            font-weight: 500;
+        }
+
+        /* Toast Notifications */
+        .toast-container {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            z-index: 1100;
+        }
+
+        .toast {
+            background: var(--bg-card);
+            color: var(--text-main);
+            border-left: 4px solid var(--primary);
+            padding: 12px 20px;
+            border-radius: 6px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 14px;
+            font-weight: 500;
+            min-width: 250px;
+            transform: translateX(120%);
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            border-top: 1px solid var(--border-color);
+            border-right: 1px solid var(--border-color);
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .toast.success { border-left-color: var(--success); }
+        .toast.error { border-left-color: var(--danger); }
+        .toast.warning { border-left-color: var(--warning); }
+        .toast.active { transform: translateX(0); }
+
+        .btn-inline-del {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .btn-inline-del:hover {
+            color: var(--danger);
+        }
+
+        /* Responsive Breakpoints */
+        @media (max-width: 900px) {
+            .sql-layout {
+                grid-template-columns: 1fr;
+            }
+            .master-grid {
+                grid-template-columns: 1fr;
+            }
+            .grid-2col {
+                grid-template-columns: 1fr;
+            }
+            .filter-toolbar {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .search-filter-box {
+                min-width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <!-- Header -->
+    <header>
+        <div class="logo-area">
+            <div class="logo-icon">
+                <i data-lucide="package"></i>
+            </div>
+            <div class="logo-title">
+                <h1>SQLite WASM Inventory Manager</h1>
+                <p>ブラウザ完結型・データベース整合性保証システム</p>
+            </div>
+        </div>
+        <div class="header-controls">
+            <div class="db-badge" id="storageStatus">
+                <i data-lucide="database"></i>
+                <span>SQLite: In-Memory</span>
+            </div>
+            <button class="theme-btn" id="themeToggle" onclick="toggleTheme()" title="テーマ切り替え">
+                <i data-lucide="moon" id="themeIcon"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Stats Cards -->
+    <section class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-info">
+                <h3>資産総額</h3>
+                <div class="value" id="statTotalValue">¥0</div>
+                <div class="desc">全商品の合計資産価値</div>
+            </div>
+            <div class="stat-icon blue">
+                <i data-lucide="line-chart"></i>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-info">
+                <h3>総在庫数量</h3>
+                <div class="value" id="statTotalQty">0</div>
+                <div class="desc">全登録商品の総個数</div>
+            </div>
+            <div class="stat-icon emerald">
+                <i data-lucide="boxes"></i>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-info">
+                <h3>商品種別 / カテゴリ</h3>
+                <div class="value" id="statTypesCount">0 / 0</div>
+                <div class="desc">品目数 / 分類カテゴリ数</div>
+            </div>
+            <div class="stat-icon amber">
+                <i data-lucide="tag"></i>
+            </div>
+        </div>
+        <div class="stat-card" id="alertCard" style="cursor: pointer;">
+            <div class="stat-info">
+                <h3>在庫切れ・不足</h3>
+                <div class="value" id="statAlertCount" style="color: var(--danger);">0</div>
+                <div class="desc">数量0または不足している品目</div>
+            </div>
+            <div class="stat-icon rose">
+                <i data-lucide="alert-triangle"></i>
+            </div>
+        </div>
+    </section>
+
+    <!-- Tab Navigation Bar -->
+    <nav class="tab-bar">
+        <button class="tab-btn active" onclick="switchTab('dashboard')">
+            <i data-lucide="layout-dashboard"></i>ダッシュボード
+        </button>
+        <button class="tab-btn" onclick="switchTab('inventory')">
+            <i data-lucide="list"></i>在庫一覧
+        </button>
+        <button class="tab-btn" onclick="switchTab('master')">
+            <i data-lucide="settings-2"></i>マスタ管理
+        </button>
+        <button class="tab-btn" onclick="switchTab('settings')">
+            <i data-lucide="sliders"></i>設定・保守
+        </button>
+    </nav>
+
+    <!-- TAB: Dashboard -->
+    <div id="tab-dashboard" class="tab-panel active">
+        <div class="grid-2col">
+            <div class="card">
+                <div class="card-title">
+                    <i data-lucide="pie-chart" style="color: var(--primary)"></i>カテゴリ別商品割合
+                </div>
+                <div class="chart-container">
+                    <canvas id="categoryPieChart"></canvas>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-title">
+                    <i data-lucide="bar-chart-3" style="color: var(--success)"></i>カテゴリ別資産額 (円)
+                </div>
+                <div class="chart-container">
+                    <canvas id="assetBarChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+
+    </div>
+
+    <!-- TAB: Inventory Manager -->
+    <div id="tab-inventory" class="tab-panel">
+        <!-- Add Inventory Item Card (Collapsible) -->
+        <div class="card" id="addFormCard">
+            <div class="card-title" style="justify-content: space-between; border-bottom: none; padding-bottom: 0; margin-bottom: 0;">
+                <span style="display: flex; align-items: center; gap: 8px;">
+                    <i data-lucide="plus-circle" style="color: var(--primary)"></i>新規在庫の登録
+                </span>
+            </div>
+            <div style="margin-top: 18px;">
+                <form id="itemForm" onsubmit="event.preventDefault(); registerItem();">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="inputDate">登録日</label>
+                            <input type="date" id="inputDate" class="form-control" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="inputName">品名 (必須)</label>
+                            <input type="text" id="inputName" class="form-control" placeholder="品目名を入力" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="inputCategory">カテゴリ</label>
+                            <select id="inputCategory" class="form-control" required></select>
+                        </div>
+                        <div class="form-group">
+                            <label for="inputQty">初期在庫数</label>
+                            <input type="number" id="inputQty" class="form-control" min="0" value="1" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="inputUnit">単位</label>
+                            <select id="inputUnit" class="form-control" required></select>
+                        </div>
+                        <div class="form-group">
+                            <label for="inputPrice">単価 (円)</label>
+                            <input type="number" id="inputPrice" class="form-control" min="0" placeholder="単価を入力" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary" style="margin-top: auto;">
+                            <i data-lucide="plus"></i>登録
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Inventory List Card -->
+        <div class="card">
+            <!-- Table Toolbar -->
+            <div class="filter-toolbar">
+                <div class="search-filter-box">
+                    <input type="text" id="searchName" class="form-control" placeholder="品名で検索..." oninput="handleFilterChange()">
+                    <select id="filterCategory" class="form-control" onchange="handleFilterChange()">
+                        <option value="">すべてのカテゴリ</option>
+                    </select>
+                </div>
+                <div style="display: flex; gap: 8px;">
+                    <button class="btn btn-secondary" onclick="exportCSV()" title="CSV出力">
+                        <i data-lucide="download"></i>CSV出力
+                    </button>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table id="inventoryTable">
+                    <thead>
+                        <tr>
+                            <th class="sortable" onclick="handleSort('date')">登録日 <span id="sort-date"></span></th>
+                            <th class="sortable" onclick="handleSort('name')">品名 <span id="sort-name"></span></th>
+                            <th class="sortable" onclick="handleSort('cat')">カテゴリ <span id="sort-cat"></span></th>
+                            <th style="text-align: center;">在庫数 (調整)</th>
+                            <th class="sortable" onclick="handleSort('price')" style="text-align: right;">単価 <span id="sort-price"></span></th>
+                            <th class="sortable" onclick="handleSort('subtotal')" style="text-align: right;">小計 <span id="sort-subtotal"></span></th>
+                            <th style="text-align: center; width: 80px;">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="inventoryTableBody">
+                        <tr>
+                            <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 30px;">
+                                データをロード中、またはデータが登録されていません
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Table Footer Pagination -->
+            <div class="table-footer">
+                <div class="page-info" id="paginationInfo">
+                    0 - 0 件を表示 / 全 0 件
+                </div>
+                <div class="pagination" id="paginationControls">
+                    <!-- Dynamic buttons -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB: Master Management -->
+    <div id="tab-master" class="tab-panel">
+        <div class="master-grid">
+            <!-- Category Card -->
+            <div class="card">
+                <div class="card-title">
+                    <i data-lucide="tag" style="color: var(--primary)"></i>カテゴリマスタ設定
+                </div>
+                <form onsubmit="event.preventDefault(); handleAddMaster('category');" style="margin-bottom: 16px;">
+                    <div class="input-inline-btn">
+                        <input type="text" id="newCategoryInput" class="form-control" placeholder="新規カテゴリ名を入力" required>
+                        <button type="submit" class="btn btn-primary btn-icon" title="追加">
+                            <i data-lucide="plus"></i>
+                        </button>
+                    </div>
+                </form>
+                <div class="master-item-list" id="categoryMasterList">
+                    <!-- Dynamic list -->
+                </div>
+            </div>
+
+            <!-- Unit Card -->
+            <div class="card">
+                <div class="card-title">
+                    <i data-lucide="box" style="color: var(--success)"></i>単位マスタ設定
+                </div>
+                <form onsubmit="event.preventDefault(); handleAddMaster('unit');" style="margin-bottom: 16px;">
+                    <div class="input-inline-btn">
+                        <input type="text" id="newUnitInput" class="form-control" placeholder="新規単位名を入力" required>
+                        <button type="submit" class="btn btn-primary btn-icon" title="追加">
+                            <i data-lucide="plus"></i>
+                        </button>
+                    </div>
+                </form>
+                <div class="master-item-list" id="unitMasterList">
+                    <!-- Dynamic list -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+
+    <!-- TAB: Settings / Maintenance -->
+    <div id="tab-settings" class="tab-panel">
+        <div class="grid-2col">
+
+            <!-- Backup & Restore -->
+            <div class="card">
+                <div class="card-title">
+                    <i data-lucide="hard-drive" style="color: var(--primary)"></i>データベースのバックアップと復元
+                </div>
+                <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 16px;">
+                    本システムはSQLite WebAssemblyを利用し、ブラウザ（IndexedDB）にDBファイルを直接保存しています。PCへのダウンロードやアップロードが可能です。
+                </p>
+                <div style="display: flex; flex-direction: column; gap: 12px;">
+                    <div>
+                        <button class="btn btn-primary" onclick="exportDatabaseFile()" style="width: 100%;">
+                            <i data-lucide="download"></i>SQLite DBファイルのエクスポート (.db)
+                        </button>
+                    </div>
+                    <div style="border-top: 1px solid var(--border-color); padding-top: 16px; margin-top: 4px;">
+                        <label style="font-size: 12px; font-weight: 600; color: var(--text-muted); display: block; margin-bottom: 8px;">
+                            SQLite DBファイルのインポート (.db)
+                        </label>
+                        <div style="display: flex; gap: 8px;">
+                            <input type="file" id="dbFileInput" accept=".db" class="form-control" style="padding-top: 8px;">
+                            <button class="btn btn-secondary" onclick="importDatabaseFile()">
+                                <i data-lucide="upload"></i>適用
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Maintenance & Seed -->
+            <div class="card">
+                <div class="card-title">
+                    <i data-lucide="shield-alert" style="color: var(--danger)"></i>メンテナンス機能
+                </div>
+                <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 16px;">
+                    システムの初期データ（デモデータ）のロードや、登録されている全データの削除を行えます。
+                </p>
+                <div style="display: flex; flex-direction: column; gap: 12px;">
+                    <button class="btn btn-secondary" onclick="confirmResetToSeed()" style="width: 100%;">
+                        <i data-lucide="rotate-ccw"></i>初期デモデータにリセット
+                    </button>
+                    <button class="btn btn-danger" onclick="confirmClearDatabase()" style="width: 100%;">
+                        <i data-lucide="trash-2"></i>全データの消去 (初期化)
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Confirm Delete/Remove Item -->
+<div class="modal-overlay" id="deleteModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h3>商品の削除確認</h3>
+            <button class="modal-close" onclick="closeModal('deleteModal')">
+                <i data-lucide="x"></i>
+            </button>
+        </div>
+        <div class="modal-body">
+            <p>以下の在庫アイテムを削除します。この操作は元に戻せません。よろしいですか？</p>
+            <p style="margin-top: 12px; font-weight: bold;" id="deleteItemDetails"></p>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeModal('deleteModal')">キャンセル</button>
+            <button class="btn btn-danger" id="deleteConfirmBtn">削除する</button>
+        </div>
+    </div>
+</div>
+
+<!-- Toast Container -->
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+// --- Global States ---
+let db = null;
+let sqlLogs = []; // App action logs
+
+
+
+// Inventory table sorting states
+let sortColumn = 'date';
+let sortDirection = 'DESC';
+
+// Inventory table filtering & search
+let filterText = '';
+let filterCat = '';
+
+// Pagination
+let currentPage = 1;
+const rowsPerPage = 8;
+
+// IndexedDB database configuration
+const IDB_NAME = "SQLiteWasmInventoryDB";
+const IDB_STORE = "sqlite_file";
+const IDB_KEY = "database_binary";
+
+// --- IndexedDB Wrapper Logic ---
+function openIndexedDB() {
+    return new Promise((resolve, reject) => {
+        const request = indexedDB.open(IDB_NAME, 1);
+        request.onupgradeneeded = (e) => {
+            const idb = e.target.result;
+            if (!idb.objectStoreNames.contains(IDB_STORE)) {
+                idb.createObjectStore(IDB_STORE);
+            }
+        };
+        request.onsuccess = (e) => resolve(e.target.result);
+        request.onerror = (e) => reject(e.target.error);
+    });
+}
+
+async function loadDbFromIndexedDB() {
+    try {
+        const idb = await openIndexedDB();
+        return new Promise((resolve) => {
+            const tx = idb.transaction(IDB_STORE, "readonly");
+            const store = tx.objectStore(IDB_STORE);
+            const request = store.get(IDB_KEY);
+            request.onsuccess = () => resolve(request.result || null);
+            request.onerror = () => resolve(null);
+        });
+    } catch (e) {
+        console.error("IndexedDB error:", e);
+        return null;
+    }
+}
+
+async function saveDbToIndexedDB() {
+    if (!db) return;
+    try {
+        const binary = db.export();
+        const idb = await openIndexedDB();
+        return new Promise((resolve, reject) => {
+            const tx = idb.transaction(IDB_STORE, "readwrite");
+            const store = tx.objectStore(IDB_STORE);
+            const request = store.put(binary, IDB_KEY);
+            request.onsuccess = () => {
+                document.getElementById('storageStatus').innerHTML = `<i data-lucide="database"></i><span>SQLite: Persistent (IndexedDB)</span>`;
+                lucide.createIcons();
+                resolve();
+            };
+            request.onerror = () => reject(request.error);
+        });
+    } catch (e) {
+        console.error("Failed to save to IndexedDB:", e);
+    }
+}
+
+async function clearIndexedDB() {
+    try {
+        const idb = await openIndexedDB();
+        return new Promise((resolve, reject) => {
+            const tx = idb.transaction(IDB_STORE, "readwrite");
+            const store = tx.objectStore(IDB_STORE);
+            const request = store.delete(IDB_KEY);
+            request.onsuccess = () => resolve();
+            request.onerror = () => reject(request.error);
+        });
+    } catch (e) {
+        console.error(e);
+    }
+}
+
+// --- Application Init ---
+async function init() {
+
+
+    // Set default date in form to today
+    document.getElementById('inputDate').valueAsDate = new Date();
+
+    // Setup Theme from LocalStorage
+    if (localStorage.getItem('theme') === 'dark' || 
+        (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.body.classList.add('dark-mode');
+        document.getElementById('themeIcon').setAttribute('data-lucide', 'sun');
+    }
+
+    try {
+        const SQL = await initSqlJs({ locateFile: f => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/${f}` });
+        
+        // Load from storage or setup fresh
+        const storedBinary = await loadDbFromIndexedDB();
+        if (storedBinary) {
+            db = new SQL.Database(storedBinary);
+            showToast("データベースを IndexedDB からロードしました", "success");
+            document.getElementById('storageStatus').innerHTML = `<i data-lucide="database"></i><span>SQLite: Persistent (IndexedDB)</span>`;
+        } else {
+            db = new SQL.Database();
+            setupInitialDatabase();
+            await saveDbToIndexedDB();
+            showToast("データベースを新規に作成しました (初期値ロード完了)", "success");
+        }
+        
+        // Setup initial schema details and logs
+        addSystemLog("SYSTEM INIT", "SQLite database initialized successfully.");
+        
+        refreshAllData();
+        
+    } catch (e) {
+        console.error("Initialization error:", e);
+        showToast("SQLite WASM の起動に失敗しました。外部 CDN の読込状況を確認してください。", "error");
+    }
+    
+    lucide.createIcons();
+}
+
+function setupInitialDatabase() {
+    db.run(`
+        CREATE TABLE categories (name TEXT UNIQUE);
+        CREATE TABLE units (name TEXT UNIQUE);
+        CREATE TABLE inventory (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, 
+            date TEXT NOT NULL, 
+            name TEXT NOT NULL, 
+            cat TEXT, 
+            qty INTEGER DEFAULT 0 CHECK (qty >= 0), 
+            unit TEXT, 
+            price INTEGER DEFAULT 0 CHECK (price >= 0)
+        );
+    `);
+    
+    // Seed initial data
+    db.run("INSERT INTO categories VALUES ('食品'),('備品'),('電化製品');");
+    db.run("INSERT INTO units VALUES ('個'),('台'),('ケース');");
+    
+    const seedSql = `
+        INSERT INTO inventory (date, name, cat, qty, unit, price) VALUES
+        ('2026-05-25', '有機りんご', '食品', 120, '個', 150),
+        ('2026-05-24', 'コピー用紙 A4', '備品', 15, 'ケース', 2400),
+        ('2026-05-23', '液晶モニター 24型', '電化製品', 4, '台', 18500),
+        ('2026-05-22', 'ミネラルウォーター', '食品', 0, 'ケース', 1200),
+        ('2026-05-21', 'エルゴノミクスチェア', '備品', 2, '台', 28000);
+    `;
+    db.run(seedSql);
+}
+
+// --- Database Operations ---
+
+function refreshAllData() {
+    if (!db) return;
+    refreshMasterDropdowns();
+    renderInventoryTable();
+    renderMasterDataLists();
+    updateDashboardStats();
+    renderCharts();
+    
+    // Refresh stats cards icons
+    lucide.createIcons();
+}
+
+function refreshMasterDropdowns() {
+    try {
+        const categories = db.exec("SELECT name FROM categories ORDER BY name ASC");
+        const units = db.exec("SELECT name FROM units ORDER BY name ASC");
+        
+        const catSelectInput = document.getElementById('inputCategory');
+        const unitSelectInput = document.getElementById('inputUnit');
+        const filterCatInput = document.getElementById('filterCategory');
+        
+        const catOpts = categories.length > 0 ? categories[0].values.map(v => `<option value="${v[0]}">${v[0]}</option>`).join('') : '';
+        const unitOpts = units.length > 0 ? units[0].values.map(v => `<option value="${v[0]}">${v[0]}</option>`).join('') : '';
+        
+        catSelectInput.innerHTML = catOpts;
+        unitSelectInput.innerHTML = unitOpts;
+        
+        // Preserve filter selection if possible
+        const prevFilter = filterCatInput.value;
+        filterCatInput.innerHTML = `<option value="">すべてのカテゴリ</option>` + (categories.length > 0 ? categories[0].values.map(v => `<option value="${v[0]}">${v[0]}</option>`).join('') : '');
+        filterCatInput.value = prevFilter;
+    } catch (e) {
+        console.error(e);
+    }
+}
+
+// Stats Cards Summary Values
+function updateDashboardStats() {
+    try {
+        const totalValueRes = db.exec("SELECT SUM(qty * price) FROM inventory")[0].values[0][0] || 0;
+        const totalQtyRes = db.exec("SELECT SUM(qty) FROM inventory")[0].values[0][0] || 0;
+        const typesCountRes = db.exec("SELECT COUNT(*) FROM inventory")[0].values[0][0] || 0;
+        const catCountRes = db.exec("SELECT COUNT(*) FROM categories")[0].values[0][0] || 0;
+        const alertCountRes = db.exec("SELECT COUNT(*) FROM inventory WHERE qty <= 0")[0].values[0][0] || 0;
+        
+        document.getElementById('statTotalValue').innerText = `¥${totalValueRes.toLocaleString()}`;
+        document.getElementById('statTotalQty').innerText = `${totalQtyRes.toLocaleString()} 個/台/箱`;
+        document.getElementById('statTypesCount').innerText = `${typesCountRes} 種 / ${catCountRes} 分類`;
+        document.getElementById('statAlertCount').innerText = alertCountRes;
+        
+        const alertCard = document.getElementById('alertCard');
+        if (alertCountRes > 0) {
+            alertCard.style.borderColor = "var(--danger)";
+            alertCard.style.background = "var(--danger-light)";
+        } else {
+            alertCard.style.borderColor = "var(--border-color)";
+            alertCard.style.background = "var(--bg-card)";
+        }
+    } catch (e) {
+        console.error(e);
+    }
+}
+
+// --- Inventory CRUD ---
+
+async function registerItem() {
+    const dateVal = document.getElementById('inputDate').value;
+    const nameVal = document.getElementById('inputName').value.trim();
+    const catVal = document.getElementById('inputCategory').value;
+    const qtyVal = parseInt(document.getElementById('inputQty').value);
+    const unitVal = document.getElementById('inputUnit').value;
+    const priceVal = parseInt(document.getElementById('inputPrice').value);
+    
+    if (!nameVal || isNaN(qtyVal) || isNaN(priceVal)) {
+        showToast("必須項目をすべて正しく入力してください", "error");
+        return;
+    }
+    
+    const sql = `INSERT INTO inventory (date, name, cat, qty, unit, price) VALUES (?, ?, ?, ?, ?, ?)`;
+    try {
+        db.run(sql, [dateVal, nameVal, catVal, qtyVal, unitVal, priceVal]);
+        addSystemLog("INSERT", `Added product "${nameVal}" into inventory.`);
+        
+        // Save to IndexedDB (asynchronous)
+        await saveDbToIndexedDB();
+        
+        // Reset name, qty, price inputs
+        document.getElementById('inputName').value = '';
+        document.getElementById('inputQty').value = '1';
+        document.getElementById('inputPrice').value = '';
+        document.getElementById('inputDate').valueAsDate = new Date();
+        
+        showToast(`「${nameVal}」を登録しました`, "success");
+        refreshAllData();
+    } catch (e) {
+        showToast(`登録エラー: ${e.message}`, "error");
+    }
+}
+
+async function adjustQty(id, change, name) {
+    // DB Constraint safety check (cannot go below 0)
+    // We enforce this inside the SQL using: qty = MAX(0, qty + ?) or simply handling the Constraint Error
+    const sql = `UPDATE inventory SET qty = qty + ? WHERE id = ?`;
+    try {
+        // First retrieve current quantity to check bounds
+        const currQty = db.exec("SELECT qty FROM inventory WHERE id = ?", [id])[0].values[0][0];
+        if (currQty + change < 0) {
+            showToast("在庫数は 0 未満にできません", "warning");
+            return;
+        }
+        
+        db.run(sql, [change, id]);
+        addSystemLog("UPDATE", `Adjusted quantity of "${name}" by ${change > 0 ? '+' : ''}${change}.`);
+        
+        await saveDbToIndexedDB();
+        
+        showToast(`数量を更新しました`, "success");
+        refreshAllData();
+    } catch (e) {
+        showToast(`更新エラー: ${e.message}`, "error");
+    }
+}
+
+let deleteTargetId = null;
+
+function promptDeleteItem(id, name) {
+    deleteTargetId = id;
+    document.getElementById('deleteItemDetails').innerText = `【商品ID: ${id}】 ${name}`;
+    openModal('deleteModal');
+}
+
+// Bind confirmation action
+document.getElementById('deleteConfirmBtn').onclick = async function() {
+    if (deleteTargetId !== null) {
+        try {
+            const nameRes = db.exec("SELECT name FROM inventory WHERE id = ?", [deleteTargetId]);
+            const name = nameRes[0].values[0][0];
+            
+            db.run("DELETE FROM inventory WHERE id = ?", [deleteTargetId]);
+            addSystemLog("DELETE", `Removed product "${name}" (ID: ${deleteTargetId}) from inventory.`);
+            
+            await saveDbToIndexedDB();
+            
+            showToast(`在庫「${name}」を削除しました`, "success");
+            closeModal('deleteModal');
+            deleteTargetId = null;
+            refreshAllData();
+        } catch (e) {
+            showToast(`削除エラー: ${e.message}`, "error");
+        }
+    }
+};
+
+// --- Inventory rendering, filtering, sorting, pagination ---
+
+function handleFilterChange() {
+    filterText = document.getElementById('searchName').value.toLowerCase();
+    filterCat = document.getElementById('filterCategory').value;
+    currentPage = 1; // Reset to page 1 on filter change
+    renderInventoryTable();
+}
+
+function handleSort(column) {
+    if (sortColumn === column) {
+        sortDirection = sortDirection === 'ASC' ? 'DESC' : 'ASC';
+    } else {
+        sortColumn = column;
+        sortDirection = 'DESC'; // Default sorting
+    }
+    renderInventoryTable();
+}
+
+function renderInventoryTable() {
+    const tableBody = document.getElementById('inventoryTableBody');
+    if (!db) return;
+    
+    // Clear indicators
+    ['date', 'name', 'cat', 'price', 'subtotal'].forEach(col => {
+        const span = document.getElementById(`sort-${col}`);
+        if (span) span.innerHTML = '';
+    });
+    
+    // Set active indicator
+    const activeSpan = document.getElementById(`sort-${sortColumn}`);
+    if (activeSpan) {
+        activeSpan.innerHTML = sortDirection === 'ASC' ? ' ▲' : ' ▼';
+        activeSpan.style.color = "var(--primary)";
+    }
+    
+    // We construct query with sorting and filtering
+    let baseQuery = `SELECT id, date, name, cat, qty, unit, price, (qty * price) as subtotal FROM inventory`;
+    let countQuery = `SELECT COUNT(*) FROM inventory`;
+    let params = [];
+    let conditions = [];
+    
+    if (filterText) {
+        conditions.push(`LOWER(name) LIKE ?`);
+        params.push(`%${filterText}%`);
+    }
+    if (filterCat) {
+        conditions.push(`cat = ?`);
+        params.push(filterCat);
+    }
+    
+    if (conditions.length > 0) {
+        const whereClause = " WHERE " + conditions.join(" AND ");
+        baseQuery += whereClause;
+        countQuery += whereClause;
+    }
+    
+    // Sort
+    let orderColumn = sortColumn;
+    if (sortColumn === 'subtotal') {
+        orderColumn = 'subtotal';
+    }
+    baseQuery += ` ORDER BY ${orderColumn} ${sortDirection}, id DESC`;
+    
+    // Total count for pagination
+    let totalRows = 0;
+    try {
+        const countRes = db.exec(countQuery, params);
+        if (countRes.length > 0) {
+            totalRows = countRes[0].values[0][0];
+        }
+    } catch (e) {
+        console.error("Count query error:", e);
+    }
+    
+    // Pagination offset
+    const totalPages = Math.ceil(totalRows / rowsPerPage) || 1;
+    if (currentPage > totalPages) currentPage = totalPages;
+    const offset = (currentPage - 1) * rowsPerPage;
+    
+    baseQuery += ` LIMIT ? OFFSET ?`;
+    const finalParams = [...params, rowsPerPage, offset];
+    
+    let html = '';
+    try {
+        const result = db.exec(baseQuery, finalParams);
+        
+        if (result.length > 0 && result[0].values.length > 0) {
+            result[0].values.forEach(r => {
+                const id = r[0];
+                const date = r[1];
+                const name = r[2];
+                const cat = r[3];
+                const qty = r[4];
+                const unit = r[5];
+                const price = r[6];
+                const subtotal = r[7];
+                
+                const isOut = qty <= 0;
+                const rowClass = isOut ? 'class="warning-row"' : '';
+                
+                html += `<tr ${rowClass}>
+                    <td>${date}</td>
+                    <td><strong>${escapeHTML(name)}</strong> ${isOut ? '<span style="color:var(--danger); font-size:10px; font-weight:bold; background:var(--danger-light); padding:2px 6px; border-radius:4px; margin-left:4px;">在庫切れ</span>' : ''}</td>
+                    <td><span class="category-badge">${escapeHTML(cat || '未設定')}</span></td>
+                    <td>
+                        <div class="qty-controls">
+                            <button class="qty-btn minus" onclick="adjustQty(${id}, -1, '${escapeQuote(name)}')" title="1つ減らす">-</button>
+                            <span class="qty-val" style="${isOut ? 'color: var(--danger); font-weight: bold;' : ''}">${qty} <small style="color: var(--text-muted); font-weight: normal;">${escapeHTML(unit || '個')}</small></span>
+                            <button class="qty-btn plus" onclick="adjustQty(${id}, 1, '${escapeQuote(name)}')" title="1つ増やす">+</button>
+                        </div>
+                    </td>
+                    <td class="price-col" style="text-align: right;">¥${price.toLocaleString()}</td>
+                    <td class="price-col" style="text-align: right; font-weight: bold; color: var(--primary);">¥${subtotal.toLocaleString()}</td>
+                    <td style="text-align: center;">
+                        <button class="btn-inline-del" onclick="promptDeleteItem(${id}, '${escapeQuote(name)}')" title="削除">
+                            <i data-lucide="trash-2" style="width: 16px; height: 16px;"></i>
+                        </button>
+                    </td>
+                </tr>`;
+            });
+        } else {
+            html = `<tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 30px;">該当する在庫データが見つかりません</td></tr>`;
+        }
+    } catch(e) {
+        console.error("Inventory SELECT failed:", e);
+        html = `<tr><td colspan="7" style="text-align: center; color: var(--danger); padding: 30px;">SQLエラーが発生しました: ${e.message}</td></tr>`;
+    }
+    
+    tableBody.innerHTML = html;
+    
+    // Refresh SVG icons in table
+    lucide.createIcons();
+    
+    // Pagination text update
+    const startRange = totalRows === 0 ? 0 : offset + 1;
+    const endRange = Math.min(offset + rowsPerPage, totalRows);
+    document.getElementById('paginationInfo').innerText = `${startRange} - ${endRange} 件を表示 / 全 ${totalRows} 件`;
+    
+    // Render pagination buttons
+    renderPaginationButtons(totalPages);
+}
+
+function renderPaginationButtons(totalPages) {
+    const container = document.getElementById('paginationControls');
+    let html = '';
+    
+    html += `<button class="page-btn" onclick="goToPage(1)" ${currentPage === 1 ? 'disabled' : ''}><i data-lucide="chevrons-left" style="width:14px;height:14px;"></i></button>`;
+    html += `<button class="page-btn" onclick="goToPage(${currentPage - 1})" ${currentPage === 1 ? 'disabled' : ''}><i data-lucide="chevron-left" style="width:14px;height:14px;"></i></button>`;
+    
+    // Determine button page range to display
+    let start = Math.max(1, currentPage - 2);
+    let end = Math.min(totalPages, currentPage + 2);
+    
+    for (let i = start; i <= end; i++) {
+        html += `<button class="page-btn ${currentPage === i ? 'active' : ''}" onclick="goToPage(${i})">${i}</button>`;
+    }
+    
+    html += `<button class="page-btn" onclick="goToPage(${currentPage + 1})" ${currentPage === totalPages ? 'disabled' : ''}><i data-lucide="chevron-right" style="width:14px;height:14px;"></i></button>`;
+    html += `<button class="page-btn" onclick="goToPage(${totalPages})" ${currentPage === totalPages ? 'disabled' : ''}><i data-lucide="chevrons-right" style="width:14px;height:14px;"></i></button>`;
+    
+    container.innerHTML = html;
+    lucide.createIcons();
+}
+
+function goToPage(page) {
+    currentPage = page;
+    renderInventoryTable();
+}
+
+// --- Master Data CRUD ---
+
+function renderMasterDataLists() {
+    if (!db) return;
+    
+    const catContainer = document.getElementById('categoryMasterList');
+    const unitContainer = document.getElementById('unitMasterList');
+    
+    try {
+        const categories = db.exec("SELECT name FROM categories ORDER BY name ASC");
+        const units = db.exec("SELECT name FROM units ORDER BY name ASC");
+        
+        let catHtml = '';
+        if (categories.length > 0 && categories[0].values.length > 0) {
+            categories[0].values.forEach(v => {
+                const name = v[0];
+                catHtml += `<div class="master-row">
+                    <span>${escapeHTML(name)}</span>
+                    <button class="btn-inline-del" onclick="handleRemoveMaster('category', '${escapeQuote(name)}')" title="マスタから削除">
+                        <i data-lucide="trash-2" style="width:15px; height:15px;"></i>
+                    </button>
+                </div>`;
+            });
+        } else {
+            catHtml = `<div style="padding:16px; text-align:center; color:var(--text-muted);">登録されているカテゴリはありません</div>`;
+        }
+        
+        let unitHtml = '';
+        if (units.length > 0 && units[0].values.length > 0) {
+            units[0].values.forEach(v => {
+                const name = v[0];
+                unitHtml += `<div class="master-row">
+                    <span>${escapeHTML(name)}</span>
+                    <button class="btn-inline-del" onclick="handleRemoveMaster('unit', '${escapeQuote(name)}')" title="マスタから削除">
+                        <i data-lucide="trash-2" style="width:15px; height:15px;"></i>
+                    </button>
+                </div>`;
+            });
+        } else {
+            unitHtml = `<div style="padding:16px; text-align:center; color:var(--text-muted);">登録されている単位はありません</div>`;
+        }
+        
+        catContainer.innerHTML = catHtml;
+        unitContainer.innerHTML = unitHtml;
+        
+        lucide.createIcons();
+    } catch (e) {
+        console.error(e);
+    }
+}
+
+async function handleAddMaster(type) {
+    const input = document.getElementById(type === 'category' ? 'newCategoryInput' : 'newUnitInput');
+    const val = input.value.trim();
+    if (!val) return;
+    
+    const table = type === 'category' ? 'categories' : 'units';
+    try {
+        db.run(`INSERT INTO ${table} (name) VALUES (?)`, [val]);
+        addSystemLog("INSERT", `Added new ${type} master value "${val}".`);
+        
+        await saveDbToIndexedDB();
+        
+        input.value = '';
+        showToast(`${type === 'category' ? 'カテゴリ' : '単位'}「${val}」を追加しました`, "success");
+        refreshAllData();
+    } catch(e) {
+        showToast("登録エラー: 既に登録されているか、不正な文字が含まれています", "error");
+    }
+}
+
+async function handleRemoveMaster(type, name) {
+    const table = type === 'category' ? 'categories' : 'units';
+    const column = type === 'category' ? 'cat' : 'unit';
+    
+    // Check if this master value is in use inside the inventory table
+    try {
+        const checkRes = db.exec(`SELECT COUNT(*) FROM inventory WHERE ${column} = ?`, [name]);
+        const count = checkRes[0].values[0][0];
+        
+        if (count > 0) {
+            showToast(`この値は現在 ${count} 件の在庫データで使用中のため削除できません。`, "warning");
+            return;
+        }
+        
+        db.run(`DELETE FROM ${table} WHERE name = ?`, [name]);
+        addSystemLog("DELETE", `Removed ${type} master value "${name}".`);
+        
+        await saveDbToIndexedDB();
+        
+        showToast(`マスタ値「${name}」を削除しました`, "success");
+        refreshAllData();
+    } catch(e) {
+        showToast(`削除エラー: ${e.message}`, "error");
+    }
+}
+
+
+
+// --- Maintenance & Backup Page Logic ---
+
+function exportDatabaseFile() {
+    if (!db) return;
+    try {
+        const binary = db.export();
+        const blob = new Blob([binary], { type: "application/x-sqlite3" });
+        const url = URL.createObjectURL(blob);
+        
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `inventory_system_${new Date().toISOString().slice(0,10)}.db`;
+        document.body.appendChild(a);
+        a.click();
+        
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        
+        showToast("SQLite データベースファイルをダウンロードしました", "success");
+    } catch(e) {
+        showToast(`エクスポート失敗: ${e.message}`, "error");
+    }
+}
+
+function importDatabaseFile() {
+    const fileInput = document.getElementById('dbFileInput');
+    const file = fileInput.files[0];
+    
+    if (!file) {
+        showToast("インポートする .db ファイルを選択してください", "warning");
+        return;
+    }
+    
+    const reader = new FileReader();
+    reader.onload = async function() {
+        try {
+            const SQL = await initSqlJs({ locateFile: f => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/${f}` });
+            const Uints = new Uint8Array(reader.result);
+            
+            // Check if file is a valid sqlite file
+            // First 16 bytes contain "SQLite format 3\0"
+            const header = String.fromCharCode.apply(null, Uints.subarray(0, 15));
+            if (!header.startsWith("SQLite format 3")) {
+                showToast("無効なデータベースファイルです。有効な SQLite3 ファイルを選択してください。", "error");
+                return;
+            }
+            
+            // Reinitialize SQLite with file data
+            db = new SQL.Database(Uints);
+            
+            // Save to IndexedDB
+            await saveDbToIndexedDB();
+            
+            showToast("データベースの復元が完了しました", "success");
+            fileInput.value = ''; // Clear file input
+            addSystemLog("DB RESTORE", "Imported SQLite .db file and restored database.");
+            
+            refreshAllData();
+            
+        } catch(e) {
+            showToast(`インポートエラー: ${e.message}`, "error");
+        }
+    };
+    reader.readAsArrayBuffer(file);
+}
+
+function confirmResetToSeed() {
+    if (confirm("データベースを初期のデモデータにリセットします。現在登録されているデータは上書きされます。よろしいですか？")) {
+        resetToSeedData();
+    }
+}
+
+async function resetToSeedData() {
+    try {
+        db.run("DROP TABLE IF EXISTS inventory;");
+        db.run("DROP TABLE IF EXISTS categories;");
+        db.run("DROP TABLE IF EXISTS units;");
+        
+        setupInitialDatabase();
+        await saveDbToIndexedDB();
+        
+        showToast("デモデータにリセットされました", "success");
+        addSystemLog("DB RESET", "Reset SQLite database to seed data.");
+        refreshAllData();
+    } catch(e) {
+        showToast(`リセットエラー: ${e.message}`, "error");
+    }
+}
+
+function confirmClearDatabase() {
+    if (confirm("警告: データベースの全テーブルデータを消去します（マスタ分類を含む）。本当によろしいですか？")) {
+        clearAllDatabaseData();
+    }
+}
+
+async function clearAllDatabaseData() {
+    try {
+        db.run("DELETE FROM inventory;");
+        db.run("DELETE FROM categories;");
+        db.run("DELETE FROM units;");
+        
+        await saveDbToIndexedDB();
+        
+        showToast("データベースを空に初期化しました", "success");
+        addSystemLog("DB CLEAR", "Cleared all tables in SQLite database.");
+        refreshAllData();
+    } catch(e) {
+        showToast(`エラー: ${e.message}`, "error");
+    }
+}
+
+// --- CSV Export Logic ---
+
+function exportCSV() {
+    try {
+        const result = db.exec("SELECT date, name, cat, qty, unit, price, (qty * price) as subtotal FROM inventory ORDER BY date DESC, id DESC");
+        
+        if (result.length === 0 || result[0].values.length === 0) {
+            showToast("出力する在庫データがありません", "warning");
+            return;
+        }
+        
+        const headers = ["日付", "商品名", "カテゴリ", "在庫数", "単位", "単価", "小計"];
+        let csvContent = "\uFEFF"; // UTF-8 BOM for Excel compatibility
+        csvContent += headers.join(",") + "\n";
+        
+        result[0].values.forEach(row => {
+            const escapedRow = row.map(val => {
+                if (val === null) return '';
+                let cell = val.toString().replace(/"/g, '""');
+                if (cell.includes(",") || cell.includes("\n") || cell.includes('"')) {
+                    cell = `"${cell}"`;
+                }
+                return cell;
+            });
+            csvContent += escapedRow.join(",") + "\n";
+        });
+        
+        const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `inventory_export_${new Date().toISOString().slice(0,10)}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        
+        showToast("CSVファイルを出力しました", "success");
+        
+    } catch(e) {
+        showToast(`CSV出力エラー: ${e.message}`, "error");
+    }
+}
+
+// --- Visual Chart Render (Chart.js) ---
+
+let categoryPieChart = null;
+let assetBarChart = null;
+
+function renderCharts() {
+    const ctxPie = document.getElementById('categoryPieChart');
+    const ctxBar = document.getElementById('assetBarChart');
+    
+    if (!ctxPie || !ctxBar) return;
+    
+    // Group values using SQLite
+    let labels = [];
+    let counts = [];
+    let values = [];
+    
+    try {
+        const queryRes = db.exec(`
+            SELECT cat, COUNT(*) as count, SUM(qty * price) as asset_value 
+            FROM inventory 
+            GROUP BY cat 
+            ORDER BY asset_value DESC
+        `);
+        
+        if (queryRes.length > 0 && queryRes[0].values.length > 0) {
+            queryRes[0].values.forEach(r => {
+                labels.push(r[0] || '未設定');
+                counts.push(r[1]);
+                values.push(r[2]);
+            });
+        }
+    } catch (e) {
+        console.error("Chart query failed:", e);
+    }
+    
+    const isDark = document.body.classList.contains('dark-mode');
+    const textColor = isDark ? '#cbd5e1' : '#334155';
+    const gridColor = isDark ? '#1e293b' : '#e2e8f0';
+    
+    // Beautiful color palette (Emerald, Blue, Amber, Violet, Rose, Slate)
+    const baseColors = [
+        'rgba(16, 185, 129, 0.75)',  // Emerald
+        'rgba(59, 130, 246, 0.75)',  // Blue
+        'rgba(245, 158, 11, 0.75)',  // Amber
+        'rgba(139, 92, 246, 0.75)',  // Violet
+        'rgba(244, 63, 94, 0.75)',   // Rose
+        'rgba(100, 116, 139, 0.75)'  // Slate
+    ];
+    
+    const borderColors = [
+        'rgba(16, 185, 129, 1)',
+        'rgba(59, 130, 246, 1)',
+        'rgba(245, 158, 11, 1)',
+        'rgba(139, 92, 246, 1)',
+        'rgba(244, 63, 94, 1)',
+        'rgba(100, 116, 139, 1)'
+    ];
+
+    if (categoryPieChart) categoryPieChart.destroy();
+    if (assetBarChart) assetBarChart.destroy();
+    
+    if (labels.length === 0) {
+        // Fallback for no data
+        labels = ['データなし'];
+        counts = [0];
+        values = [0];
+    }
+    
+    categoryPieChart = new Chart(ctxPie, {
+        type: 'doughnut',
+        data: {
+            labels: labels,
+            datasets: [{
+                data: counts,
+                backgroundColor: baseColors.slice(0, labels.length),
+                borderColor: borderColors.slice(0, labels.length),
+                borderWidth: 1.5,
+                hoverOffset: 6
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: {
+                        color: textColor,
+                        font: { family: 'Outfit', size: 12 }
+                    }
+                }
+            }
+        }
+    });
+
+    assetBarChart = new Chart(ctxBar, {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: '資産総額 (円)',
+                data: values,
+                backgroundColor: baseColors.slice(0, labels.length),
+                borderColor: borderColors.slice(0, labels.length),
+                borderWidth: 1,
+                borderRadius: 4
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false }
+            },
+            scales: {
+                x: {
+                    ticks: { color: textColor, font: { family: 'Outfit' } },
+                    grid: { display: false }
+                },
+                y: {
+                    ticks: {
+                        color: textColor,
+                        font: { family: 'Outfit' },
+                        callback: (v) => '¥' + v.toLocaleString()
+                    },
+                    grid: { color: gridColor }
+                }
+            }
+        }
+    });
+}
+
+// --- Application Actions System logs ---
+
+function addSystemLog(action, description) {
+    console.log(`[${action}] ${description}`);
+}
+
+// --- Toast and modal helpers ---
+
+function showToast(message, type = "success") {
+    const container = document.getElementById('toastContainer');
+    
+    const toast = document.createElement('div');
+    toast.className = `toast ${type}`;
+    
+    let iconName = "check-circle";
+    if (type === "error") iconName = "x-circle";
+    if (type === "warning") iconName = "alert-triangle";
+    
+    toast.innerHTML = `<i data-lucide="${iconName}"></i> <span>${escapeHTML(message)}</span>`;
+    container.appendChild(toast);
+    
+    lucide.createIcons();
+    
+    // Trigger animation
+    setTimeout(() => { toast.classList.add('active'); }, 10);
+    
+    // Auto remove
+    setTimeout(() => {
+        toast.classList.remove('active');
+        setTimeout(() => { toast.remove(); }, 300);
+    }, 3500);
+}
+
+function openModal(id) {
+    document.getElementById(id).classList.add('active');
+}
+
+function closeModal(id) {
+    document.getElementById(id).classList.remove('active');
+    if (id === 'deleteModal') deleteTargetId = null;
+}
+
+function switchTab(tabId) {
+    // Tab bar active toggle
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.remove('active');
+    });
+    // Target active tab
+    const eventBtn = Array.from(document.querySelectorAll('.tab-bar .tab-btn')).find(btn => btn.innerText.includes(
+        tabId === 'dashboard' ? 'ダッシュボード' :
+        tabId === 'inventory' ? '在庫一覧' :
+        tabId === 'master' ? 'マスタ管理' : '設定・保守'
+    ));
+    if (eventBtn) eventBtn.classList.add('active');
+
+    // Display appropriate panel
+    document.querySelectorAll('.tab-panel').forEach(panel => {
+        panel.classList.remove('active');
+    });
+    document.getElementById(`tab-${tabId}`).classList.add('active');
+    
+    // Draw charts if dashboard is selected
+    if (tabId === 'dashboard') {
+        renderCharts();
+    }
+}
+
+function toggleTheme() {
+    const isDark = document.body.classList.toggle('dark-mode');
+    const themeIcon = document.getElementById('themeIcon');
+    
+    if (isDark) {
+        themeIcon.setAttribute('data-lucide', 'sun');
+        localStorage.setItem('theme', 'dark');
+        showToast("ダークモードを有効にしました", "success");
+    } else {
+        themeIcon.setAttribute('data-lucide', 'moon');
+        localStorage.setItem('theme', 'light');
+        showToast("ライトモードを有効にしました", "success");
+    }
+    
+    lucide.createIcons();
+    
+    // Redraw charts to update text color
+    renderCharts();
+}
+
+// Utility string escapes
+function escapeHTML(str) {
+    return str.replace(/[&<>'"]/g, 
+        tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[tag] || tag)
+    );
+}
+
+function escapeQuote(str) {
+    return str.replace(/'/g, "\\'");
+}
+
+// Run initial execution
+init();
+</script>
+
+</body>
+</html>

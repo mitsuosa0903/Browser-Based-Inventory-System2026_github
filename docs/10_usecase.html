@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ユースケース仕様図 - SQLite WASM Inventory Manager</title>
+  
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+  
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --primary: #3b82f6;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --font: 'Outfit', 'Noto Sans JP', sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font);
+      background-color: var(--bg);
+      color: var(--text);
+      padding: 40px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 900px;
+      width: 100%;
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 40px;
+      border-radius: 16px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 40px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 20px;
+    }
+
+    h1 {
+      font-size: 24px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    header p {
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+
+    .diagram-layout {
+      display: flex;
+      align-items: center;
+      gap: 50px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .actor-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 30px;
+      width: 160px;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    }
+
+    .actor-icon {
+      font-size: 48px;
+      color: var(--primary);
+      margin-bottom: 12px;
+    }
+
+    .actor-name {
+      font-weight: 700;
+      font-size: 16px;
+      text-align: center;
+    }
+
+    .actor-role {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 4px;
+      text-align: center;
+    }
+
+    .usecases-box {
+      flex: 1;
+      min-width: 300px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .usecase-item {
+      background: rgba(59, 130, 246, 0.05);
+      border: 1.5px solid var(--primary);
+      border-radius: 30px;
+      padding: 12px 24px;
+      font-size: 14px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      transition: all 0.2s ease;
+      cursor: default;
+    }
+
+    .usecase-item:hover {
+      background: rgba(59, 130, 246, 0.1);
+      transform: translateX(6px);
+    }
+
+    .usecase-item i {
+      color: var(--primary);
+      width: 18px;
+      height: 18px;
+    }
+
+    .usecase-item.success {
+      border-color: var(--success);
+      background: rgba(16, 185, 129, 0.05);
+    }
+    .usecase-item.success i { color: var(--success); }
+    .usecase-item.success:hover { background: rgba(16, 185, 129, 0.1); }
+
+    .usecase-item.warning {
+      border-color: var(--warning);
+      background: rgba(245, 158, 11, 0.05);
+    }
+    .usecase-item.warning i { color: var(--warning); }
+    .usecase-item.warning:hover { background: rgba(245, 158, 11, 0.1); }
+
+    .back-link {
+      display: inline-block;
+      margin-top: 30px;
+      color: var(--primary);
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 600;
+      text-align: center;
+      width: 100%;
+    }
+
+    .back-link:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <h1>👤 ユースケース一覧図 (Use Case Map)</h1>
+    <p>在庫管理者（現場ユーザー）が本システムを通じて実行可能な全アクション</p>
+  </header>
+
+  <div class="diagram-layout">
+    <!-- Actor Box -->
+    <div class="actor-box">
+      <div class="actor-icon">👤</div>
+      <div class="actor-name">在庫・店舗管理者</div>
+      <div class="actor-role">（現場オペレーター）</div>
+    </div>
+
+    <!-- Use Cases List -->
+    <div class="usecases-box">
+      <div class="usecase-item">
+        <i data-lucide="layout-dashboard"></i>
+        <span>統計指標とグラフの確認（資産総額・不足アラート等）</span>
+      </div>
+      <div class="usecase-item">
+        <i data-lucide="plus-circle"></i>
+        <span>在庫商品の新規追加登録（日付・価格等の入力）</span>
+      </div>
+      <div class="usecase-item">
+        <i data-lucide="refresh-cw"></i>
+        <span>一覧上での在庫数ワンタップ増減（＋／－ボタンによる調整）</span>
+      </div>
+      <div class="usecase-item">
+        <i data-lucide="search"></i>
+        <span>品名キーワード検索・カテゴリ別フィルタ・並び替え</span>
+      </div>
+      <div class="usecase-item">
+        <i data-lucide="tags"></i>
+        <span>カテゴリ・数量単位マスタデータの個別追加および削除</span>
+      </div>
+      <div class="usecase-item success">
+        <i data-lucide="download"></i>
+        <span>データベース全体のバックアップ（SQLite形式 .db の保存）</span>
+      </div>
+      <div class="usecase-item success">
+        <i data-lucide="upload"></i>
+        <span>バックアップファイル（.db）からのデータ復元</span>
+      </div>
+      <div class="usecase-item warning">
+        <i data-lucide="file-spreadsheet"></i>
+        <span>Excel対応のCSV形式ファイルでの在庫データエクスポート</span>
+      </div>
+    </div>
+  </div>
+
+  <a href="../index.html" class="back-link">
+    <i data-lucide="arrow-left" style="width:14px;height:14px;display:inline-block;vertical-align:middle;margin-right:4px;"></i>在庫管理アプリ本体へ戻る
+  </a>
+</div>
+
+<script>
+  // Init Lucide Icons
+  lucide.createIcons();
+</script>
+
+</body>
+</html>

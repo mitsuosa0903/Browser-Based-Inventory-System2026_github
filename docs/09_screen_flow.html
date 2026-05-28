@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>画面遷移・状態遷移図 - SQLite WASM Inventory Manager</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        :root {
+            --bg-body: #0b0f19;
+            --bg-card: #151d30;
+            --border-color: #222d45;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --primary: #3b82f6;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --font-sans: 'Outfit', 'Noto Sans JP', sans-serif;
+            --radius: 12px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            font-family: var(--font-sans);
+            padding: 40px 20px;
+            line-height: 1.5;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        header {
+            margin-bottom: 40px;
+            text-align: center;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 24px;
+        }
+
+        header h1 {
+            font-size: 28px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            margin-bottom: 8px;
+            background: linear-gradient(90deg, var(--primary), var(--success));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        header p {
+            color: var(--text-muted);
+            font-size: 14px;
+        }
+
+        .flow-grid {
+            display: grid;
+            grid-template-columns: 280px 1fr;
+            gap: 30px;
+        }
+
+        /* Sidebar Legend */
+        .legend-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 24px;
+            height: fit-content;
+        }
+
+        .legend-title {
+            font-size: 15px;
+            font-weight: 700;
+            margin-bottom: 16px;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .legend-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 13px;
+        }
+
+        .indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 3px;
+            display: inline-block;
+        }
+
+        .indicator.blue { background: var(--primary); }
+        .indicator.emerald { background: var(--success); }
+        .indicator.amber { background: var(--warning); }
+        .indicator.rose { background: var(--danger); }
+
+        /* Main Panel - Screen States Map */
+        .map-area {
+            display: flex;
+            flex-direction: column;
+            gap: 40px;
+        }
+
+        .screen-row {
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            position: relative;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+
+        .screen-card {
+            background: var(--bg-card);
+            border: 2px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 20px;
+            width: 250px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+            transition: all 0.25s ease;
+            position: relative;
+            cursor: pointer;
+        }
+
+        .screen-card:hover {
+            border-color: var(--primary);
+            transform: translateY(-4px);
+        }
+
+        .screen-card.active {
+            border-color: var(--primary);
+            box-shadow: 0 0 15px rgba(59, 130, 246, 0.4);
+        }
+
+        .screen-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 700;
+            font-size: 15px;
+            margin-bottom: 12px;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 8px;
+        }
+
+        .screen-header i {
+            color: var(--primary);
+        }
+
+        .screen-desc {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-bottom: 12px;
+        }
+
+        .state-tag {
+            font-size: 10px;
+            font-weight: bold;
+            padding: 2px 6px;
+            border-radius: 4px;
+            background: rgba(255, 255, 255, 0.05);
+            display: inline-block;
+            margin-right: 4px;
+            margin-bottom: 4px;
+        }
+
+        /* SVG Arrow connectors */
+        .svg-connectors {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        .action-details {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 20px;
+            margin-top: 24px;
+        }
+
+        .action-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--primary);
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .back-link {
+            display: inline-block;
+            margin-top: 30px;
+            color: var(--primary);
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .back-link:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>📱 画面遷移・状態遷移仕様図 (HTML 版)</h1>
+        <p>SQLite WASM Inventory Manager におけるタブ間・状態間のデータ連携とフローの設計書</p>
+    </header>
+
+    <div class="flow-grid">
+        <!-- Sidebar Legend -->
+        <aside class="legend-card">
+            <div class="legend-title">
+                <i data-lucide="layers"></i>凡例 / 説明
+            </div>
+            <ul class="legend-list">
+                <li class="legend-item"><span class="indicator blue"></span> タブ遷移・ナビゲーション</li>
+                <li class="legend-item"><span class="indicator emerald"></span> データベース書き込み(AUTO SAVE)</li>
+                <li class="legend-item"><span class="indicator amber"></span> データベース読み込み(SELECT)</li>
+                <li class="legend-item"><span class="indicator rose"></span> トーク制約 / 例外エラー</li>
+            </ul>
+            <div style="margin-top: 24px; font-size: 12px; color: var(--text-muted);">
+                ※画面カードをクリックすると、各遷移時の「データ同期・SQL処理仕様」が詳細パネルに表示されます。
+            </div>
+        </aside>
+
+        <!-- Interactive Map -->
+        <main class="map-area">
+            <!-- Navigation layer -->
+            <div class="screen-row">
+                <!-- Card 1 -->
+                <div class="screen-card active" onclick="showStateDetails('dashboard')">
+                    <div class="screen-header">
+                        <i data-lucide="layout-dashboard"></i>ダッシュボード
+                    </div>
+                    <p class="screen-desc">起動時の初期ビュー。在庫資産の状態を視覚的に把握する画面。</p>
+                    <span class="state-tag">統計表示</span>
+                    <span class="state-tag">Chart.js描画</span>
+                </div>
+
+                <!-- Card 2 -->
+                <div class="screen-card" onclick="showStateDetails('inventory')">
+                    <div class="screen-header">
+                        <i data-lucide="list"></i>在庫一覧
+                    </div>
+                    <p class="screen-desc">入庫・出庫（数量増減）操作および品目の新規追加・削除を行う。</p>
+                    <span class="state-tag">在庫登録フォーム</span>
+                    <span class="state-tag">ソート/検索/Paging</span>
+                </div>
+
+                <!-- Card 3 -->
+                <div class="screen-card" onclick="showStateDetails('master')">
+                    <div class="screen-header">
+                        <i data-lucide="settings-2"></i>マスタ管理
+                    </div>
+                    <p class="screen-desc">商品カテゴリ、包装単位の設定を行い、入力の表記揺れを防ぐ。</p>
+                    <span class="state-tag">カテゴリCRUD</span>
+                    <span class="state-tag">単位CRUD</span>
+                </div>
+
+                <!-- Card 4 -->
+                <div class="screen-card" onclick="showStateDetails('settings')">
+                    <div class="screen-header">
+                        <i data-lucide="sliders"></i>設定・保守
+                    </div>
+                    <p class="screen-desc">SQLiteデータベースファイルの物理入出力、初期化を行う。</p>
+                    <span class="state-tag">.dbファイルIO</span>
+                    <span class="state-tag">CSV出力</span>
+                    <span class="state-tag">デモ初期化</span>
+                </div>
+            </div>
+
+
+
+            <!-- Details Panel -->
+            <section class="action-details" id="detailsPanel">
+                <div class="action-title" id="detailsTitle">
+                    <i data-lucide="info"></i>詳細パネル
+                </div>
+                <div id="detailsContent" style="font-size: 14px; color: var(--text-muted);">
+                    画面上の各カードを選択してください。その画面における「RDBデータの連携仕様」「SQLフロー」がここに表示されます。
+                </div>
+            </section>
+
+            <div>
+                <a href="../index.html" class="back-link">
+                    <i data-lucide="arrow-left" style="width:14px;height:14px;display:inline-block;vertical-align:middle;margin-right:4px;"></i>在庫管理アプリ本体へ戻る
+                </a>
+            </div>
+        </main>
+    </div>
+</div>
+
+<script>
+    // State details dictionary
+    const states = {
+        dashboard: {
+            title: "📊 ダッシュボード (Dashboard) 状態遷移仕様",
+            content: `
+                <strong>【データ取得フロー】</strong>
+                <ol style="margin-left:20px; margin-top:10px;">
+                    <li style="margin-bottom:8px;">起動時、または他画面での更新完了イベントをトリガーに、メモリ内の SQLite に対し集計クエリを実行。</li>
+                    <li style="margin-bottom:8px;"><code>SELECT SUM(qty * price) FROM inventory;</code> により資産価値を算出。</li>
+                    <li style="margin-bottom:8px;"><code>SELECT cat, COUNT(*) as count, SUM(qty * price) as val FROM inventory GROUP BY cat;</code> を実行し、Chart.js インスタンスへデータを渡しドーナツグラフおよび棒グラフを再描画。</li>
+                </ol>
+                <p style="margin-top:12px; color: var(--success);">✔ メモリ内処理のため描画完了まで 1ms 未満で実行され、UIのプチフリーズ（ブロッキング）が発生しません。</p>
+            `
+        },
+        inventory: {
+            title: "📦 在庫一覧 (Inventory Manager) 状態遷移仕様",
+            content: `
+                <strong>【登録・更新・削除・ソートイベント】</strong>
+                <ul style="margin-left:20px; margin-top:10px;">
+                    <li style="margin-bottom:8px;"><strong>新規登録:</strong> フォーム入力値を検証後、<code>INSERT INTO inventory ...</code> を実行。即座に <code>saveDbToIndexedDB()</code> を非同期に呼び出して、IndexedDBのSQLiteバイナリを同期。</li>
+                    <li style="margin-bottom:8px;"><strong>数量調整:</strong> ＋／－ボタン押下時、<code>UPDATE inventory SET qty = qty + ? WHERE id = ?;</code> を実行。データベース側の <code>CHECK (qty >= 0)</code> 制約によって0未満への更新はDBレベルで自動遮断されます。</li>
+                    <li style="margin-bottom:8px;"><strong>フィルタ・ソート:</strong> 品名検索やソート列選択時、JavaScript内で動的に <code>WHERE name LIKE ? ORDER BY [ソート列] [ASC/DESC] LIMIT 8 OFFSET ?</code> を組み立ててSELECTクエリをSQLiteに投げ、テーブルを再構築します。</li>
+                </ul>
+            `
+        },
+        master: {
+            title: "⚙️ マスタ管理 (Master Data) 状態遷移仕様",
+            content: `
+                <strong>【参照整合性保護フロー】</strong>
+                <ul style="margin-left:20px; margin-top:10px;">
+                    <li style="margin-bottom:8px;"><strong>追加:</strong> <code>INSERT INTO categories (name) VALUES (?);</code> を実行。UNIQUEキー制約により、重複した値はデータベースレベルで弾かれ、トースト通知でエラーが表示されます。</li>
+                    <li style="margin-bottom:8px;"><strong>削除前バリデーション:</strong> マスタ削除（例：「食品」カテゴリ）の要求があった場合、関連データ整合性を守るため <code>SELECT COUNT(*) FROM inventory WHERE cat = ?;</code> をチェック。使用中でなければ物理削除を行い、使用中の場合は警告トーストを表示して削除をロールバックします。</li>
+                </ul>
+            `
+        },
+        settings: {
+            title: "💾 設定・保守 (Settings / Maintenance) 状態遷移仕様",
+            content: `
+                <strong>【ファイルシステム・IndexedDB IOフロー】</strong>
+                <ul style="margin-left:20px; margin-top:10px;">
+                    <li style="margin-bottom:8px;"><strong>.dbエクスポート:</strong> <code>db.export()</code> により、SQLiteのバイナリ配列（ArrayBuffer）を Blob 化し、動的に <code>&lt;a download&gt;</code> を生成してPCのダウンロードフォルダにダンプします。</li>
+                    <li style="margin-bottom:8px;"><strong>.dbインポート:</strong> ユーザーが選択したSQLiteファイルを <code>FileReader</code> で読み込み。先頭の16バイトのシグネチャ（<code>SQLite format 3\\0</code>）を検証し、正しければ <code>new SQL.Database(binary)</code> でメモリ空間を上書きし、IndexedDBへ永続化保存します。</li>
+                </ul>
+            `
+        }
+    };
+
+    function showStateDetails(key) {
+        // Remove active class from all cards
+        document.querySelectorAll('.screen-card').forEach(card => {
+            card.classList.remove('active');
+        });
+        
+        // Find click target
+        const clickedCard = Array.from(document.querySelectorAll('.screen-card')).find(card => 
+            card.innerHTML.includes(
+                key === 'dashboard' ? 'ダッシュボード' :
+                key === 'inventory' ? '在庫一覧' :
+                key === 'master' ? 'マスタ管理' : '設定・保守'
+            )
+        );
+        if (clickedCard) clickedCard.classList.add('active');
+
+        // Set content
+        const data = states[key];
+        document.getElementById('detailsTitle').innerHTML = `<i data-lucide="info"></i> ${data.title}`;
+        document.getElementById('detailsContent').innerHTML = data.content;
+        
+        lucide.createIcons();
+    }
+
+    // Initialize lucide
+    lucide.createIcons();
+</script>
+
+</body>
+</html>
