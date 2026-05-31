@@ -174,8 +174,9 @@ test.describe('SQLite WASM Inventory System E2E Tests', () => {
     await page.fill('#inputPrice', '980');
     await page.click('button:has-text("登録")');
 
-    // Wait for toast to ensure db save is completed
-    await page.waitForSelector('.toast.success');
+    // Wait for the specific registration success toast to ensure db save is completed
+    const toast = page.locator('.toast.success', { hasText: '登録しました' });
+    await expect(toast).toBeVisible();
 
     // Reload the page
     await page.reload();
