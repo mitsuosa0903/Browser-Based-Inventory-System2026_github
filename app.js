@@ -159,16 +159,6 @@ function setupInitialDatabase() {
     // Seed initial data
     db.run("INSERT INTO categories VALUES ('食品'),('備品'),('電化製品');");
     db.run("INSERT INTO units VALUES ('個'),('台'),('ケース');");
-    
-    const seedSql = `
-        INSERT INTO inventory (date, name, cat, qty, unit, price) VALUES
-        ('2026-05-25', '有機りんご', '食品', 120, '個', 150),
-        ('2026-05-24', 'コピー用紙 A4', '備品', 15, 'ケース', 2400),
-        ('2026-05-23', '液晶モニター 24型', '電化製品', 4, '台', 18500),
-        ('2026-05-22', 'ミネラルウォーター', '食品', 0, 'ケース', 1200),
-        ('2026-05-21', 'エルゴノミクスチェア', '備品', 2, '台', 28000);
-    `;
-    db.run(seedSql);
 }
 
 // --- Database Operations ---
@@ -651,6 +641,17 @@ async function resetToSeedData() {
         db.run("DROP TABLE IF EXISTS units;");
         
         setupInitialDatabase();
+        
+        const seedSql = `
+            INSERT INTO inventory (date, name, cat, qty, unit, price) VALUES
+            ('2026-05-25', '有機りんご', '食品', 120, '個', 150),
+            ('2026-05-24', 'コピー用紙 A4', '備品', 15, 'ケース', 2400),
+            ('2026-05-23', '液晶モニター 24型', '電化製品', 4, '台', 18500),
+            ('2026-05-22', 'ミネラルウォーター', '食品', 0, 'ケース', 1200),
+            ('2026-05-21', 'エルゴノミクスチェア', '備品', 2, '台', 28000);
+        `;
+        db.run(seedSql);
+        
         await saveDbToIndexedDB();
         
         showToast("デモデータにリセットされました", "success");
