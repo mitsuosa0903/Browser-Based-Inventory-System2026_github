@@ -1,4 +1,4 @@
-　# 📦 Browser-Based Inventory Management System
+# 📦 Browser-Based Inventory Management System
 
 本アプリは、小規模な物流・店舗現場における「管理の煩雑さ」を解消することを目的とした在庫管理Webアプリです。
 ブラウザさえあればサーバー設定不要で、本格的なデータベース（SQLite）を通じた堅牢な在庫管理が可能です。
@@ -32,7 +32,13 @@
 3. 詳細な起動方法は [セットアップガイド](docs/07_setup.md) を参照してください。
 
 ---
+## 🚀 デモ環境（公開URL）
+**[Firebase Hosting でアプリを見る](https://inventory-management-sys-8da18.web.app/)**
 
+## ✨ 主な特徴と技術的アプローチ
+- **サーバーレス＆ゼロコスト:** SQLite WASM（WebAssembly）とIndexedDBを採用し、サーバー費用を一切かけずにブラウザ内部で高速・安全にデータベースを駆動させています。
+- **モダンなインフラ構築:** Firebase Hostingを採用し、スピード感のあるデプロイ環境を構築。
+- **実務に即したホットフィックス:** 初回デプロイ直後に本番環境でのテストデータ残存をセルフ検知し、即座にGit管理によるコード修正と再デプロイを実行。運用の現場を意識した品質管理を徹底しました。
 ## 🛠 使用技術
 
 - **Frontend**: HTML / CSS / Vanilla JavaScript (ES6+)
